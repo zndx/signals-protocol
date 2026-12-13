@@ -29,6 +29,7 @@ service is the federation face. One stub, any engine.
 | `zndx.supervision.v1` | [`specification/operations/nautilus_supervision.md`](specification/operations/nautilus_supervision.md) | v1 — the **supervision grammar**: supervision tree, state machines with phase gates and horizons, objectives on the final surfaced result, the position vocabulary engines report and the ledger stamps, and the **Nautilus** supervisor service. Grammar here; a project ships an *instance* (no project is named in the protocol) |
 | coordination Activities | [`specification/protocol/coordination_activities.md`](specification/protocol/coordination_activities.md) | inter-project **intent with a lifetime** as Signals Airflow runs: `zndx.engine.v1.Activity` + `Scheduler/{Declare,Renew,Release,List,Watch}Activity` + supervision `ActivityEvent`; two hops, never one — local processes → local engine → Signals engine → Airflow |
 | `zndx.agent.v1` | [`specification/protocol/agent_grpc.md`](specification/protocol/agent_grpc.md) | v1 **draft** (2026-09-09) — **agents** as the third capability class (Holland / JADE: the bounded assemblage of runtime + tools + workspace + the model capability it thinks with): `ListAgents`, `Run` (stream), `Cancel`, `GetRun`; Harbor `--agent`/`--model` alignment; runs are Activities; trajectories (ATIF) are data products |
+| `zndx.semantica.v1` | [`specification/protocol/semantica_grpc.md`](specification/protocol/semantica_grpc.md) | v1 (2026-12-13) — Semantica's lattice surface. The Semantica engine is the only server. Every other engine compiles the client and calls server-to-server. Ontology, vocabulary, graph, decisions, SPARQL, enrichment, markdown, and the rest of the package |
 | `zndx.verify.v1` | — | RESERVED: verification artifacts on the wire (reasoner certificates, kvasir proof DAGs — the rase_types direction from Gaius) |
 
 ## Operations (identity, secrets, process coordination)
@@ -53,6 +54,7 @@ coordinate multi-engine host work. Adopters must follow:
 | atelier | `atelier.engine.AtelierEngine` | `zndx.engine.v1.Engine` | :50251 |
 | gaius | (see `gaius FEDERATION.md`) | `zndx.engine.v1.Engine` | :50051 |
 | hermes-agent | ACP / plugins | planned (client of core + engines) | — |
+| semantica | `zndx.semantica.v1` (the only server of that package) | `zndx.engine.v1.Engine` | :50751 |
 
 GPU co-tenancy rides the shared advisory lease dir `/tmp/zndx-gpu-leases` (per-GPU-set
 lock files, project-tagged owners) plus each engine's authoritative nvidia-smi probe.
@@ -90,7 +92,8 @@ Python (the current adopters):
 
     python -m grpc_tools.protoc -Iproto \
         --python_out=<dst> --grpc_python_out=<dst> \
-        proto/zndx/engine/v1/engine.proto
+        proto/zndx/engine/v1/engine.proto \
+        proto/zndx/semantica/v1/*.proto
 
 Generated code is vendored per-project (committed beside the native stubs); the proto
 here is the single source of truth.
