@@ -1,0 +1,120 @@
+// zndx.foundry.v1 — Foundry on the lattice.
+//
+// The Foundry engine is the only process that registers this service. Every
+// other engine compiles the client and dials that engine. A peer never dials
+// HelixDB, and it never receives a Foundry credential.
+//
+// A workspace is a facility. slug is the Kerberos location segment (vista).
+// display_name is the facility name (Buena Vista). Signals Hardware calls
+// CreateWorkspace when it publishes a facility and ArchiveWorkspace when it
+// archives one.
+//
+// ReadGraph and WriteGraph are the Helix door. The Foundry engine performs
+// the gateway call. A peer on another host still dials this service.
+//
+// Completions are not methods here. A flow follows zndx.engine.v1.Engine/Complete
+// to the peer whose Status lists the capability. That peer runs the model in
+// vLLM on its own process. This package does not import engine.proto.
+syntax = "proto3";
+
+package zndx.foundry.v1;
+
+// Foundry's lattice surface. One service, beside Engine and OIP, on the
+// Foundry engine's port.
+service Foundry {
+  // The workspace this peer serves. An empty slug is the peer's home
+  // workspace. An unknown slug is NOT_FOUND.
+  rpc GetWorkspace(GetWorkspaceRequest) returns (Workspace);
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
+  // Requires metadata x-signals-project. A taken slug is ALREADY_EXISTS.
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (Workspace);
+  // Requires metadata x-signals-project. Archiving the same slug again
+  // returns the workspace as it stands.
+  rpc ArchiveWorkspace(ArchiveWorkspaceRequest) returns (Workspace);
+
+  // Knowledge and traces this workspace has harvested. Empty until a flow
+  // has written them. Bodies stay at uri.
+  rpc ListSources(ListSourcesRequest) returns (ListSourcesResponse);
+
+  // A typed read of one load. body_json is the Foundry read request.
+  rpc ReadGraph(ReadGraphRequest) returns (GraphResponse);
+  // A write into Helix for one ontology. body_json is the Foundry load
+  // request. The engine sends it. The caller does not choose a Helix URL.
+  rpc WriteGraph(WriteGraphRequest) returns (GraphResponse);
+
+  // One question against an ontology. body_json is the Foundry ask request.
+  rpc Ask(AskRequest) returns (AskResponse);
+}
+
+message Workspace {
+  string id = 1;
+  string slug = 2;
+  string display_name = 3;
+  // active or archived.
+  string status = 4;
+}
+
+message GetWorkspaceRequest {
+  string slug = 1;
+}
+
+message ListWorkspacesRequest {}
+
+message ListWorkspacesResponse {
+  repeated Workspace workspaces = 1;
+}
+
+message CreateWorkspaceRequest {
+  string slug = 1;
+  string display_name = 2;
+}
+
+message ArchiveWorkspaceRequest {
+  string slug = 1;
+}
+
+message Source {
+  string id = 1;
+  string kind = 2;
+  string title = 3;
+  // RFC 3339.
+  string at = 4;
+  // RustFS or warehouse location. Empty when the row holds only a clip.
+  string uri = 5;
+  string workspace_slug = 6;
+}
+
+message ListSourcesRequest {
+  string workspace_slug = 1;
+}
+
+message ListSourcesResponse {
+  repeated Source sources = 1;
+}
+
+message ReadGraphRequest {
+  string workspace_slug = 1;
+  string ontology_id = 2;
+  string load_id = 3;
+  string body_json = 4;
+}
+
+message WriteGraphRequest {
+  string workspace_slug = 1;
+  string ontology_id = 2;
+  string body_json = 3;
+}
+
+message GraphResponse {
+  string body_json = 1;
+}
+
+message AskRequest {
+  string workspace_slug = 1;
+  string ontology_id = 2;
+  string body_json = 3;
+}
+
+message AskResponse {
+  string body_json = 1;
+}
