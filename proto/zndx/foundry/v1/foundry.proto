@@ -5,9 +5,9 @@
 // HelixDB, and it never receives a Foundry credential.
 //
 // A workspace is a facility. slug is the Kerberos location segment (vista).
-// display_name is the facility name (Buena Vista). Signals Hardware calls
-// CreateWorkspace when it publishes a facility and ArchiveWorkspace when it
-// archives one.
+// display_name is the facility name (Buena Vista). A project already on that
+// facility calls JoinWorkspace. The Signals instance commissioned with a new
+// facility calls CreateWorkspace. Hardware does not create a workspace.
 //
 // ReadGraph and WriteGraph are the Helix door. The Foundry engine performs
 // the gateway call. A peer on another host still dials this service.
@@ -26,11 +26,18 @@ service Foundry {
   // workspace. An unknown slug is NOT_FOUND.
   rpc GetWorkspace(GetWorkspaceRequest) returns (Workspace);
   rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
-  // Requires metadata x-signals-project. A taken slug is ALREADY_EXISTS.
+  // The Signals instance at a new facility (x-signals-project "signals").
+  // A taken slug is ALREADY_EXISTS. Any other project is FAILED_PRECONDITION:
+  // it joins an existing workspace instead.
   rpc CreateWorkspace(CreateWorkspaceRequest) returns (Workspace);
-  // Requires metadata x-signals-project. Archiving the same slug again
+  // The Signals instance at that facility. Archiving the same slug again
   // returns the workspace as it stands.
   rpc ArchiveWorkspace(ArchiveWorkspaceRequest) returns (Workspace);
+  // Add the caller (x-signals-project) to an existing workspace. An empty
+  // slug is the peer's home workspace. Joining again returns the same
+  // membership.
+  rpc JoinWorkspace(JoinWorkspaceRequest) returns (Membership);
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
 
   // Knowledge and traces this workspace has harvested. Empty until a flow
   // has written them. Bodies stay at uri.
@@ -71,6 +78,27 @@ message CreateWorkspaceRequest {
 
 message ArchiveWorkspaceRequest {
   string slug = 1;
+}
+
+message JoinWorkspaceRequest {
+  // Empty is the peer's home workspace.
+  string workspace_slug = 1;
+}
+
+message Membership {
+  string workspace_slug = 1;
+  // The caller's x-signals-project.
+  string project = 2;
+  // active.
+  string status = 3;
+}
+
+message ListMembersRequest {
+  string workspace_slug = 1;
+}
+
+message ListMembersResponse {
+  repeated Membership members = 1;
 }
 
 message Source {

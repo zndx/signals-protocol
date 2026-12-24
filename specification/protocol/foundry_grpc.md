@@ -14,7 +14,7 @@ The product capability on `Engine/Status` stays `ontology`. This package is how 
 
 ## Caller
 
-`CreateWorkspace` and `ArchiveWorkspace` require gRPC metadata `x-signals-project`. Reads forward whatever caller metadata was sent and do not require it. The peer does not send a Foundry token, session cookie, or password.
+`JoinWorkspace`, `CreateWorkspace`, and `ArchiveWorkspace` require gRPC metadata `x-signals-project`. That value is the project joining or commissioning the facility. Reads forward whatever caller metadata was sent and do not require it. The peer does not send a Foundry token, session cookie, or password.
 
 ## Workspace and facility
 
@@ -26,7 +26,11 @@ A workspace is a facility.
 | `display_name` | facility name | `Buena Vista` |
 | `status` | `active` or `archived` | `active` |
 
-An empty `GetWorkspace` slug is the peer's home workspace. Signals Hardware calls `CreateWorkspace` when it publishes a facility and `ArchiveWorkspace` when it archives one, so the lattice workspace list stays aligned with the facility list. A peer that does not serve a slug answers `NOT_FOUND`.
+An empty `GetWorkspace` slug is the peer's home workspace. On this box that workspace already exists: slug `vista`, display name `Buena Vista`.
+
+A project on this facility joins it. `JoinWorkspace` with an empty slug, and `x-signals-project` set to the caller, is that message. Signals Hardware (`signals-hardware`) sends it to add itself to Buena Vista. The Signals project (`signals`) sends the same message to associate itself with the workspace this install already created. Joining again returns the same membership. `ListMembers` reads who has joined. An unknown slug is `NOT_FOUND`. An archived workspace refuses the join.
+
+`CreateWorkspace` is the other message. The Signals instance commissioned with a new facility calls it, with `x-signals-project` of `signals`, and the facility's slug and display name. That instance is creating its own workspace over this protocol. A project that is not that Signals instance gets `FAILED_PRECONDITION` and joins the workspace that already exists. `ArchiveWorkspace` is the same Signals instance, when that facility is decommissioned.
 
 ## Helix
 
