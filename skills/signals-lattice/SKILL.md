@@ -2,10 +2,11 @@
 name: signals-lattice
 description: >-
   Integrate a project with the Signals lattice: Metaflow scheduled by
-  Signals Airflow on YuniKorn, lineage through RecordLineage, decisions
-  through Semantica Record, and data products on shared RustFS. Use when
-  adding a flow, an ACP session, a data product, or agent traces to a
-  project that speaks signals-protocol.
+  Signals Airflow on YuniKorn, with tx, hx_exchange, and hx_reasoning
+  on Kudu and Iceberg from the first flow, lineage through RecordLineage,
+  and decisions through Semantica Record. Use when adding a flow, an ACP
+  session, a data product, or agent traces to a project that speaks
+  signals-protocol.
 ---
 
 # Signals lattice
@@ -23,10 +24,20 @@ post to Atlas or to Semantica HTTP from the project.
 
 The project's Metaflow flow is the procedure. Signals Airflow schedules
 it. The pod runs on a YuniKorn queue. `self` fields on a step are the
-run's artifacts.
+run's artifacts. They are not the system of record.
+
+The first flow writes the warehouse before it has a second run to
+backfill. Hot facts go to Kudu tier0. Iceberg tier1 on RustFS is the
+history. The tables that make a Metaflow run and its lineage readable
+are `tx`, `hx_exchange`, and `hx_reasoning`, keyed by the run's
+`tx_id`. `tx` is the assertion for that run. `hx_exchange` is the ACP
+utterance. `hx_reasoning` carries quality, lineage, and delta,
+including the OpenLineage run id. A project that leaves these until
+later cannot show the run in Atlas or in Foundry. See
+`specification/protocol/data_products.md`.
 
 Atlas does not read the Metaflow datastore. Marquez shows what Atlas
-stored. After the step has its artifacts, send one OpenLineage run
+stored. After the step has written those rows, send one OpenLineage run
 through `zndx.engine.v1.Engine/RecordLineage` on the signals peer.
 `event_json` is the RunEvent. `event_type` matches `eventType`
 (`START`, `COMPLETE`, or `FAIL`). See `specification/protocol/engine_grpc.md`.
@@ -69,9 +80,10 @@ what was chosen. Entities are the ontology IRIs of that choice.
 prefix. `tx_id` is a UUID version 7. Each version is one immutable
 object on shared RustFS. The CloudEvent type is
 `dev.signals.dataproduct.updated`. The Metaflow artifact and the object
-carry the same JSON. Signals owns the warehouse. Peers write facts
-into `tx`, `details`, and the Iceberg history tables. They do not copy
-those tables and they do not stand up a second warehouse. See
+carry the same JSON. Signals owns the warehouse. The peer writes facts
+into `tx`, `details`, `hx_exchange`, and `hx_reasoning` from the first
+flow, Kudu tier0 then Iceberg tier1. It does not copy those tables and
+it does not stand up a second warehouse. See
 `specification/protocol/data_products.md` and
 `specification/protocol/tx_id.md`.
 
@@ -95,9 +107,11 @@ failed the same way.
 ## Agent traces
 
 Traces and exchanges are history, stored the way Gaius stores them.
-Each run writes an ATIF trajectory on the object plane and asserts
-facts on `tx`. Each turn asserts `hx_exchange` and `hx_reasoning`.
-Iceberg is the system of record for that history. See
+Ship `tx`, `hx_exchange`, and `hx_reasoning` with the first flow, not
+after the runs have already happened. Each run writes an ATIF
+trajectory on the object plane and asserts facts on `tx`. Each turn
+asserts `hx_exchange` and `hx_reasoning`. Iceberg is the system of
+record for that history. See
 `specification/protocol/agent_grpc.md` and the warehouse table in
 `specification/protocol/data_products.md`.
 
