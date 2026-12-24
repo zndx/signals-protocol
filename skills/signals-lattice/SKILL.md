@@ -69,9 +69,10 @@ what was chosen. Entities are the ontology IRIs of that choice.
 prefix. `tx_id` is a UUID version 7. Each version is one immutable
 object on shared RustFS. The CloudEvent type is
 `dev.signals.dataproduct.updated`. The Metaflow artifact and the object
-carry the same JSON. Signals owns the warehouse tables. The peer does
-not copy them and does not invent an Iceberg table it does not publish.
-See `specification/protocol/data_products.md` and
+carry the same JSON. Signals owns the warehouse. Peers write facts
+into `tx`, `details`, and the Iceberg history tables. They do not copy
+those tables and they do not stand up a second warehouse. See
+`specification/protocol/data_products.md` and
 `specification/protocol/tx_id.md`.
 
 The product a person uses is the project's projection. Intermediate
@@ -93,10 +94,18 @@ failed the same way.
 
 ## Agent traces
 
-A run is a session with a deliverable. The trajectory is the record of
-that session. `zndx.agent.v1` names it: `RunDone.trajectory_uri` is an
-ATIF document, and that document is a data product. See
-`specification/protocol/agent_grpc.md`. Record the session's decisions
-and its lineage run in the same Metaflow run as the trajectory. Do not
-keep a second trace store. Surfacing those traces in a workspace is the
-job of the project that hosts the workspace, over the same gRPC peers.
+Traces and exchanges are history, stored the way Gaius stores them.
+Each run writes an ATIF trajectory on the object plane and asserts
+facts on `tx`. Each turn asserts `hx_exchange` and `hx_reasoning`.
+Iceberg is the system of record for that history. See
+`specification/protocol/agent_grpc.md` and the warehouse table in
+`specification/protocol/data_products.md`.
+
+Discrete SDG-grounded decisions are Semantica decisions, recorded with
+`Decisions/Record`. How those decisions are persisted is the Semantica
+project's concern. This skill only requires the gRPC call.
+
+Helix Foundry is the user-facing surface. It explores a project's agent
+activity, including those decisions, for one workspace at a time. The
+Buena Vista workspace reads the Hardware project through Foundry.
+Foundry is not the store. It reads Iceberg history and Semantica.
