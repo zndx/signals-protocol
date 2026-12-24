@@ -1,9 +1,9 @@
 ---
 name: signals-lattice
 description: >-
-  Integrate a project with the Signals lattice: its own engine and named
-  agent (as Metabase does with Metabot), Metaflow on Signals Airflow and
-  YuniKorn, tx and hx tables from the first flow, lineage through
+  Federate an existing application onto signals-protocol and the Signals
+  warehouse: its own engine and named agent, Metaflow on Signals Airflow
+  and YuniKorn, tx and hx tables from the first flow, lineage through
   RecordLineage, and decisions through Semantica Record. Use when adding
   a flow, an engine, a named agent, or agent traces to a project that
   speaks signals-protocol.
@@ -33,7 +33,7 @@ are `tx`, `hx_exchange`, and `hx_reasoning`, keyed by the run's
 `tx_id`. `tx` is the assertion for that run. `hx_exchange` is the ACP
 utterance. `hx_reasoning` carries quality, lineage, and delta,
 including the OpenLineage run id. A project that leaves these until
-later cannot show the run in Atlas or in Foundry. See
+later cannot show the run in Atlas or in the user-facing surface. See
 `specification/protocol/data_products.md`.
 
 Atlas does not read the Metaflow datastore. Marquez shows what Atlas
@@ -46,33 +46,36 @@ Name the inputs the step actually read and the outputs it actually
 wrote. When a later product consumes those outputs, name that product
 in a facet. Do not list it as an output of a run that did not publish it.
 
-## Engine and named agent
+## Federating an existing application
 
-Metabase is the pattern. Foundry follows it. The product UI does not
-host a model, does not host ACP, and does not dial a peer's vLLM or
+An application that already has a UI and a private API joins the
+lattice by gaining an engine. The UI stays thin. It does not host a
+model, does not host ACP, and does not dial a peer's vLLM or
 OpenAI-compatible port. Those calls skip the lattice.
 
-The product talks only to its own engine, on the lattice port in
+The UI talks only to its own engine, on the lattice port in
 `engine_grpc_lattice`. That engine registers `zndx.engine.v1.Engine`
 and full-duplex OIP (`ModelInfer` and `ModelStreamInfer`) on the same
 port, with server reflection. See `specification/protocol/oip_stream.md`.
 The primary UI is a `Status.surfaces` entry. The advertised host is
 never loopback.
 
-The named agent lives in the engine. Metabase's agent is `metabot`.
-The UI asks the local engine. The engine runs ACP. Model tokens go to
-a peer whose `Status` says `ModelReady` for the capability, over OIP.
-If that peer is not ready, the engine calls `Engine/Complete` with the
-capability name (`thinking` or `instruct`), not a model id and not a
-URL. Agent-to-agent work is `zndx.agent.v1.Agents/Run` on the local
-engine, which proxies to the peer that hosts that agent. Events return
-on the same stream. See `specification/protocol/agent_grpc.md`.
+The named agent lives in the engine, not in the UI. The UI asks the
+local engine. The engine runs ACP. Model tokens go to a peer whose
+`Status` says `ModelReady` for the capability, over OIP. If that peer
+is not ready, the engine calls `Engine/Complete` with the capability
+name (`thinking` or `instruct`), not a model id and not a URL.
+Agent-to-agent work is `zndx.agent.v1.Agents/Run` on the local engine,
+which proxies to the peer that hosts that agent. Events return on the
+same stream. See `specification/protocol/agent_grpc.md`.
 
 A loopback HTTP complete adapter, if one still exists, is not
-federation. Foundry's own lattice surface is `zndx.foundry.v1` on the
-foundry peer. Peers dial that engine. They do not open Helix's port
-and they do not send a Foundry credential. See
-`specification/protocol/foundry_grpc.md`.
+federation. If the application has its own lattice service, that proto
+lives in this repository, and its engine is the only server. Other
+engines are clients. They dial that engine. They do not open the
+application's private port, and they do not send its credential. The
+same rule is written for each such service under
+`specification/protocol/`.
 
 ## Ontology
 
@@ -147,7 +150,6 @@ Discrete SDG-grounded decisions are Semantica decisions, recorded with
 `Decisions/Record`. How those decisions are persisted is the Semantica
 project's concern. This skill only requires the gRPC call.
 
-Helix Foundry is the user-facing surface. It explores a project's agent
-activity, including those decisions, for one workspace at a time. The
-Buena Vista workspace reads the Hardware project through Foundry.
-Foundry is not the store. It reads Iceberg history and Semantica.
+The user-facing surface explores one project's agent activity at a
+time, including those decisions. It is not the store. It reads Iceberg
+history and Semantica.
