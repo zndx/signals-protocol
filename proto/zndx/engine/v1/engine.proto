@@ -339,7 +339,7 @@ enum ServerQueryKind {
   SERVER_QUERY_KIND_ACTIVITIES = 12;     // coordination Activities this engine knows (its own + peers', as learned from Signals)
   SERVER_QUERY_KIND_THOUGHTS = 13;       // recent THOUGHTS of this engine's cognition — content, not counts (added 2026-09-07)
   SERVER_QUERY_KIND_AGENDA = 14;         // the AGENDA brief (today · tomorrow · the week) + item index; note_id = one item (added 2026-09-07)
-  SERVER_QUERY_KIND_SEARCH = 15;         // KB and/or web hits; query= the string, stream= kb|web|all (added 2026-09-08)
+  SERVER_QUERY_KIND_SEARCH = 15;         // KB and/or web hits; query= the string, stream= kb|web|all|answer (added 2026-09-08; answer 2026-12-27)
   SERVER_QUERY_KIND_AGENTS = 16;         // agents this engine HOSTS (AgentHint[]); full offers: zndx.agent.v1.Agents/ListAgents (added 2026-09-09)
   SERVER_QUERY_KIND_FMP = 17;            // live Financial Modeling Prep; key stays on Gaius. query=symbol/string, stream=search|quote|news|… (added 2026-09-21)
   SERVER_QUERY_KIND_RESOURCES = 18;      // origin-project session materials (rustfs /<project>/resources/<note_id>/). note_id = agenda item id. Connect-time only. (added 2026-09-19)
@@ -449,7 +449,7 @@ message ServerQueryRequest {
   string note_id = 5;
   int32 limit = 6;        // kind=THOUGHTS: max thoughts (serving engine caps; 0 = its default)
   int64 since_ms = 7;     // kind=THOUGHTS: only thoughts at or after this unix ms (0 = serving-engine window)
-  string stream = 8;      // kind=THOUGHTS: thought kind filter; kind=SEARCH: kb | web | all ("" = all)
+  string stream = 8;      // kind=THOUGHTS: thought kind filter; kind=SEARCH: kb | web | all | answer ("" = all)
   string query = 9;       // kind=SEARCH: the search string
 }
 
@@ -498,21 +498,30 @@ message AgentHint {
 //
 // "Look that up" — KB notes and/or the public web, served by the peer that
 // owns the store (Gaius KB + Brave). Two hops; empty hits plus `note` is
-// honest (key missing, idle, no matches). stream= kb | web | all.
+// honest (key missing, idle, no matches). stream= kb | web | all | answer.
+//
+// stream=answer is an agent harness over the KB, not a one-shot completion.
+// `answer` is the prose. Each hit's url is the resource id (a KB path, or a
+// rustfs://bucket/path when the note is too large to inline). start_index
+// and end_index locate that hit in `answer`. Fetch the bytes with NOTE, or
+// from the object store when the url is a rustfs URI.
 message SearchHit {
   string title = 1;
-  string url = 2;          // wiki path (kb) or https (web)
+  string url = 2;          // wiki path (kb), https (web), or rustfs://bucket/path
   string snippet = 3;
   string source = 4;       // kb | web
   float score = 5;
+  int32 start_index = 6;   // stream=answer: span start in SearchHint.answer (0 = unused)
+  int32 end_index = 7;     // stream=answer: span end in SearchHint.answer
 }
 
 message SearchHint {
   string project = 1;
   string query = 2;
-  string stream = 3;       // kb | web | all as served
+  string stream = 3;       // kb | web | all | answer as served
   repeated SearchHit hits = 4;
   string note = 5;         // honest state when empty
+  string answer = 6;       // stream=answer prose. Empty for kb | web | all.
 }
 
 // ── FMP (added 2026-09-21 — additive v1) ───────────────────────────────────
