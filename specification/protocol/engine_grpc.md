@@ -195,18 +195,21 @@ pull-only: they never call `Announce`; they `ServerQuery PEERS` and
 
 | field | semantics |
 |---|---|
-| `project` | `Status.project` of the announcer (`hermes`, `metabase`, …) |
-| `engine_target` | lattice Engine `host:port` — never a UI URL, never invented |
-| `surfaces[]` | advisory copy of `Status.surfaces`; the directory still `Status`s `engine_target` for the waffle |
+| `project` | `Status.project` of the announcer (`hermes`, `metabase`, `opslab`, one id per live rented host, …) |
+| `engine_target` | either lattice Engine `host:port`, or `iroh:<endpoint_id>@<warp_host>:<udp_port>` after the announcer has joined Warp. Never a UI URL, never loopback, never invented |
+| `surfaces[]` | advisory copy of `Status.surfaces`; the directory still `Status`s a `host:port` target for the waffle. An `iroh:` target is not a TCP address — do not open an insecure channel to it |
 | `ttl_seconds` | how long to keep the hint; `0` = directory default. Directory may clamp. |
 
 `AnnounceAck.accepted` is true only when the directory recorded the hint.
 `ttl_seconds` on the ack is the TTL it will actually keep. `error` is a
 guru string when refused (empty project/target, self-announce, …).
 
-Engines that are not a directory return `UNIMPLEMENTED` — honest, not a
-fault. The announcer heartbeats before expiry; a later `Status` miss on
-the target drops it from the waffle even if the TTL has not elapsed.
+The Signals hub implements this RPC. Ægir may too. Engines that are not a
+directory return `UNIMPLEMENTED` — honest, not a fault. How the announcer
+was born (SSH onto a Massed host, or a git clone on a laptop) is outside
+the RPC. It calls `Announce` only after it can be reached. The announcer
+heartbeats before expiry; a later `Status` miss on a `host:port` target
+drops it from the waffle even if the TTL has not elapsed.
 
 Do not persist `Announce` into Atlas or any other lineage store. The
 roster is process-local and TTL’d. Re-announce after the directory
