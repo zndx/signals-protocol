@@ -102,18 +102,25 @@ in `error`). Airflow unreachable is an error, never a local substitute
   activity, horizon): the orchestrator does not restart it, the workload
   profile carries no unmet intent for it, status reads `CEDED`. When the
   activity ends the desired set is restored.
-- **Hand over GPUs.** A RUNNING activity with `federation.gpu=yield` is
-  Signals telling every project except the declarer to release the GPUs it
+- **Hand over queue tokens.** A RUNNING activity with `federation.gpu=yield`
+  tells every project except the declarer to release the GPU tokens it
   holds. The declarer does not yield its own claims. Peers stop their own
-  host processes; nobody dials another project's `Engine/Yield`. For kind
-  `decisions` Signals itself writes that posture and the queue
-  configuration that fills the box: heavy 4 (thinking stays) and light 2
-  (two `d3-flash` replicas). Other GPU leaves (`agent-rtc`, medium,
-  extract) are precluded. Light and heavy are not precluded — the
-  declarer has to admit the replicas. When the activity ends, a peer
-  restores a process only if that peer still wants it (Hermes brings
-  moshi back only when the interactive session is still in force). Peers
-  that have not released by the declarer's wait are
+  host processes; nobody dials another project's `Engine/Yield`. Signals
+  stores the activity and asserts `claims` into the arbiter.
+  `claims[].gpu` is a token count on a YuniKorn leaf, not a device index.
+  Signals does not start a model process and does not name a card.
+  `ListWorkloads` is the catalogue peers submitted. A row there, including
+  an `engine_declared` interactive workload and the postures on that row,
+  is the definition of the workload. It is not in force until a run of it
+  is `RUNNING` on `WatchActivities`. The active profile is that run joined
+  to its catalogue entry. Kind `decisions` is the handover whose claims are
+  a heavy floor of 4 tokens and a light floor of 2 tokens, plus
+  `federation.gpu=yield`. Other GPU leaves (`agent-rtc`, medium, extract)
+  are precluded. Light and heavy are not precluded — the declarer admits
+  its own processes from the profile. When the activity ends, a peer
+  restores a process only if a still-running workload requires it (Hermes
+  brings moshi back only when an `interactive_session` run is in force).
+  Peers that have not released by the declarer's wait are
   `#CO.00000010.NOHANDOVER`: the workload does not start on top of a
   foreign lease.
 - **Admit around it.** Admission of a local class whose YK leaf is in a

@@ -720,15 +720,20 @@ message ThoughtsHint {
 //   claims     — the workload's YK queue configuration: while the activity is
 //                RUNNING, Signals asserts each claim into the arbiter as a
 //                queue-share intent (floor = gpu on leaf) and retracts it when
-//                the run ends; a refused assertion is surfaced in `note`
+//                the run ends; a refused assertion is surfaced in `note`.
+//                ActivityClaim.gpu is a token count on that leaf, not a
+//                device index. Signals does not name a card or start a model.
 //   precludes  — YK leaf FQNs peers must NOT admit new work into while RUNNING
 //   postures   — "<project>.endpoint.<alias>" → "hold-uptime": that project
 //                cedes the endpoint's intent (no restart chase, no unit recycle)
 //                until the activity ends. "federation.gpu" → "yield": every
-//                project other than activity.peer hands over every GPU it
+//                project other than activity.peer releases the GPU tokens it
 //                holds until the activity leaves RUNNING. Kind "decisions"
-//                is that handover for the whole box (heavy 4 + light 2).
-//                Other keys are additive vocabulary.
+//                is that handover: a heavy floor of 4 tokens and a light floor
+//                of 2 tokens, plus federation.gpu=yield. ListWorkloads is the
+//                catalogue; a row there is not in force. The active profile is
+//                a RUNNING activity joined to its catalogue entry. Other keys
+//                are additive vocabulary.
 //   horizon    — the run's own timeout; the owner renews (a new run, same
 //                activity_id) or releases; expiry is a release by absence
 enum ActivityState {
@@ -743,7 +748,7 @@ enum ActivityState {
 
 message ActivityClaim {
   string leaf = 1;          // YK leaf FQN, e.g. root.internal.inference.agent-rtc
-  int32 gpu = 2;            // federation.zndx.org/gpu tokens (0 = none / token-metered)
+  int32 gpu = 2;            // token count on `leaf` (0 = none / token-metered); not a device index
 }
 
 message Activity {
