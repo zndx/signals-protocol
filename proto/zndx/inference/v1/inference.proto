@@ -12,11 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// zndx.inference.v1.Inference subsumes the KServe Open Inference Protocol
+// gRPC service (inference.GRPCInferenceService). Message names and field
+// numbers match that file. ModelStreamInfer is the signals full-duplex RPC.
+// A signals-protocol client discovers this service on the same server as
+// zndx.engine.v1.Engine.
+
 syntax = "proto3";
-package inference;
+package zndx.inference.v1;
 
 // Inference Server GRPC endpoints.
-service GRPCInferenceService
+service Inference
 {
   // The ServerLive API indicates if the inference server is able to receive 
   // and respond to metadata and inference requests.

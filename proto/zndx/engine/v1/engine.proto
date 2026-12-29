@@ -15,8 +15,8 @@
 //     (or inline in text when the model/parser doesn't separate them), never silently dropped;
 //   * engine-private details (internal vLLM ports, log paths) do NOT cross this boundary.
 //
-// Patterned after the KServe Open Inference Protocol repository (spec + proto, versioned dirs);
-// OIP itself remains the horizon peer protocol for heterogeneous serving stacks — see README.
+// Patterned after the KServe Open Inference Protocol repository (spec + proto, versioned dirs).
+// That gRPC service is subsumed by zndx.inference.v1.Inference — see oip_stream.md.
 
 syntax = "proto3";
 package zndx.engine.v1;

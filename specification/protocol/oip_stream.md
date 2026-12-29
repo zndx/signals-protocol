@@ -1,9 +1,12 @@
 # OIP stream hop
 
-**Status:** additive v1 (2026-10-09). The messages are
-[`proto/inference/open_inference_grpc.proto`](../../proto/inference/open_inference_grpc.proto).
-This page is the frame vocabulary and the routing rules. Do not add a second
-streaming RPC, and do not fork the tensor schema.
+**Status:** additive v1. The service is `zndx.inference.v1.Inference` in
+[`proto/zndx/inference/v1/inference.proto`](../../proto/zndx/inference/v1/inference.proto).
+It subsumes the KServe `inference.GRPCInferenceService` proto: the same RPCs
+and the same message field numbers, plus `ModelStreamInfer`. A
+signals-protocol client discovers it on the same gRPC server as
+`zndx.engine.v1.Engine`. This page is the frame vocabulary and the routing
+rules. Do not add a second streaming RPC, and do not fork the tensor schema.
 
 `ModelStreamInfer` is a bi-directional stream of `ModelInferRequest` and
 `ModelInferResponse`. `Engine/Complete` stays the unary capability convenience
