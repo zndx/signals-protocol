@@ -88,8 +88,12 @@ as the session's outer bound. `ACTIVITY_SUPERSEDED` remains in the vocabulary
 for a scheduler that renews by re-running; Signals does not.
 
 `DeclareActivityRequest.request_id` is idempotent: a retry returns the same
-activity. Unknown peers are refused (`accepted=false`, guru in `error`).
-Airflow unreachable is an error, never a local substitute (fail-fast).
+activity. A known federated peer may declare a workload posture. Known means
+the peer id is a `peers[].id` in the federation peer contract. The Signals
+engine also admits a peer it already homes (opslab over Iroh) before that
+peer has a contract row. Any other peer is refused (`accepted=false`, guru
+in `error`). Airflow unreachable is an error, never a local substitute
+(fail-fast).
 
 ## What peers do with an Activity
 
