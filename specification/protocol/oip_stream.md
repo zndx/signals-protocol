@@ -15,38 +15,56 @@ model works holds this stream open on its **local** engine.
 
 ## Topology
 
+The Iroh hub and the Signals engine are one node. The opslab engine attaches
+to that node over Iroh. Signals is the only party that calls another
+engine's signals-protocol implementation. Laptop, Signals, and the hosting
+engine speak this one protocol. OIP is `zndx.inference.v1.Inference`, not a
+second service.
+
 ```
-client  --ModelStreamInfer-->  local engine  --ModelStreamInfer-->  hosting engine  --private HTTP-->  vLLM
+opslab engine
+  --Iroh-->  Signals node  --ModelStreamInfer-->  hosting engine  --private HTTP-->  vLLM
 ```
 
-- The client names a **capability** (`thinking`, `instruct`), never a model id
-  and never a vLLM URL.
-- The local engine hosts the capability only when it runs the model. Otherwise
-  it forwards. `Status.endpoints` lists hosted capabilities only. Empty is
-  honest. No silent substitution (`instruct` is never served as `thinking`).
+Frames return on that same stream: the hosting engine writes them, the
+Signals node copies them onto the Iroh stream, and the opslab engine reads
+them. The hosting engine does not dial the opslab engine. The opslab engine
+does not dial the hosting engine.
+
+- The request names a **capability** (`thinking`, `instruct`), never a model
+  id and never a vLLM URL.
+- The Signals node hosts the capability only when it runs the model.
+  Otherwise it forwards. `Status.endpoints` lists hosted capabilities only.
+  Empty is honest. No silent substitution (`instruct` is never served as
+  `thinking`).
 - The hosting engine is the only process that dials vLLM. That URL is
   engine-private and does not appear in `Status`, `ServerQuery`, or a frame.
-- vLLM's own token stream stops at the hosting engine. On the lattice every
+- vLLM's own token stream stops at the hosting engine. On the wire every
   frame is a `ModelInferResponse`.
 
 ## Routing
 
-This is a pairwise query, the Matrix federation Query shape: one request, one
+This is a pairwise query, the Matrix federation shape: one request, one
 response, no gossip and no room DAG
-([Server-Server API](https://spec.matrix.org/latest/server-server-api/)).
+([Server-Server API v1.20](https://spec.matrix.org/v1.20/server-server-api/)).
+Signals is the server the opslab engine homes to. The hosting engine is the
+other server.
 
 Seeds, in order, skipping self: `directory_targets`, `SIGNALS_ENGINE_TARGET`,
 then the peer contract. For capability `C`:
 
 1. `Engine/Status` on the seed. Keep it when some `endpoints[]` entry has
    `capability == C` and `healthy`.
-2. `ModelReady(C)` on that same `host:port`. A miss tries the next seed.
-3. Open `ModelStreamInfer` to the advertised target. Do not rewrite a foreign
-   host onto this machine.
+2. `ModelReady(C)` on `zndx.inference.v1.Inference` at that engine. A miss
+   tries the next seed. Do not call a second inference service.
+3. Open `ModelStreamInfer` to that same implementation. Copy every frame
+   back onto the stream that arrived from the opslab engine. Do not rewrite
+   a foreign host onto the Signals node, and do not give that host to the
+   opslab engine.
 
 No healthy peer is `FAILED_PRECONDITION` naming the targets asked. The
-forwarder then emits one `progress` frame (`phase=routing`) and relays every
-upstream frame unchanged.
+Signals node then emits one `progress` frame (`phase=routing`) and relays
+every upstream frame unchanged.
 
 `Announce` remains the TTL join hint. It is not the model hop and it is not
 written to Atlas.
