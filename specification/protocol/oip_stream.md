@@ -114,6 +114,25 @@ The **hosting** engine aligns the profile from the capability
 `xhigh`. `instruct` is thinking on, effort `low`. The forwarder does not set
 effort and does not name the model.
 
+## Embed
+
+Capability `embed`, and the hosted model id
+`mistralai/Mistral-Multimodal-Embed-1B`, are not a generation.
+`ModelMetadata` for either name advertises one input and one output:
+
+| tensor | datatype | shape | meaning |
+|---|---|---|---|
+| `frames` | `BYTES` | `[16]` | sixteen `image/png` frames, one window |
+| `embedding` | `FP32` | `[1024]` | one vector |
+
+`properties` repeats that contract: `encoding=image/png`, `frames=16`,
+`embedding_dim=1024`. A `video` `BYTES[1]` input and a `completion`
+output are the thinking schema. They are not this one.
+
+`ModelInfer` and the final `ModelStreamInfer` frame return the `embedding`
+tensor as `FP32` contents. A window that is not sixteen PNG frames is
+`INVALID_ARGUMENT`. The caller compares the vector. This hop does not.
+
 ## What is not this hop
 
 `WatchWorkload` is the workload-profile stream. `zndx.agent.v1.Agents/Run` is
