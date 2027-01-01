@@ -152,6 +152,23 @@ any optional public lede/tags go in the zettel. Session material **bytes** do
 `session_prompt` / `session_materials` (fields 16/17) are deprecated: do
 not set them on new writes.
 
+## WatchObservations
+
+Server stream of one harvest observation cycle. Gaius is the engine that holds
+the buffers and the only one that runs the cycle. `buffer` is `prospects`,
+`ambient`, or `publishing`. `start=true` opens a cycle when none is open.
+`start=false` follows a cycle already open and does not open one. `peer` and
+`owner` name the caller (Hermes, a session). They are recorded on the started
+event. They are not a board write.
+
+`STATUS` is the lifecycle (`started`, `packed`, `heartbeat`, `attached`,
+`observed`, `failed`, `empty`, `idle`). A caller that owns a board moves that
+board from these events. `REASONING` is agent thought. `HARVEST` is
+observation prose as it is written, and again when the cycle admits it.
+`TOOL` is a tool the session used. `terminal=true` is the last event of the
+cycle. The caller decides which reasoning and harvest events belong in a
+conversation. Gaius does not.
+
 ## Status
 
 The federation-facing view: `project`, per-capability `Endpoint`

@@ -87,6 +87,14 @@ service Engine {
   // session_prompt / session_materials (fields 16/17) are deprecated.
   // (added 2026-09-19; attachments 2026-09-20 — additive v1.)
   rpc PutAgendaItem(PutAgendaItemRequest) returns (PutAgendaItemResponse);
+  // One harvest observation cycle, as a stream. The engine that holds the
+  // buffers (Gaius) runs the cycle. Callers do not write that engine's files
+  // or another project's board. Status events are enough to move a board the
+  // caller owns. Reasoning and intermediate harvest results are on the same
+  // stream so the caller can put them in front of a person when they steer
+  // the conversation. start=false follows a cycle already open and does not
+  // open one. (added 2027-01-01, gaius — additive v1.)
+  rpc WatchObservations(WatchObservationsRequest) returns (stream ObservationUpdate);
 }
 
 // The KIND of adaptive pressure a boundary detected. Additive-only: new kinds get new numbers.
@@ -1140,4 +1148,35 @@ message AnnounceAck {
   bool accepted = 1;
   int32 ttl_seconds = 2;  // TTL the directory will actually keep
   string error = 3;       // guru when refused; empty on accept
+}
+
+// ── Harvest observation stream (WatchObservations) ───────────────────────────
+// The buffer engine runs one cycle. Subscribers see its life, the agent's
+// reasoning, and harvest prose as it is written. (added 2027-01-01, gaius.)
+
+message WatchObservationsRequest {
+  string buffer = 1;   // prospects | ambient | publishing
+  bool start = 2;      // open a cycle when none is open; false only follows
+  string peer = 3;     // calling project (hermes, …)
+  string owner = 4;    // session or profile inside that project
+}
+
+enum ObservationUpdateKind {
+  OBSERVATION_UPDATE_KIND_UNSPECIFIED = 0;
+  OBSERVATION_UPDATE_STATUS = 1;      // lifecycle a caller may map onto its own board
+  OBSERVATION_UPDATE_REASONING = 2;   // agent thought
+  OBSERVATION_UPDATE_HARVEST = 3;     // intermediate or final observation prose
+  OBSERVATION_UPDATE_TOOL = 4;        // a tool the session used
+}
+
+message ObservationUpdate {
+  ObservationUpdateKind kind = 1;
+  string buffer = 2;
+  string phase = 3;          // started | packed | heartbeat | attached | observed | failed | empty | idle
+  string text = 4;           // bounded by the sender
+  int32 admitted = 5;
+  int32 observations = 6;
+  string guru = 7;
+  int64 at_unix_ms = 8;
+  bool terminal = 9;         // the cycle this stream was following has ended
 }
